@@ -32,7 +32,14 @@ h1{font-size:18px;font-weight:600;margin:0}
 h2{font-size:22px;line-height:1.2;margin:0 0 14px}
 #title{font-size:clamp(26px,5vw,44px);line-height:1.25;padding-top:.08em;font-weight:700;margin:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #sub{margin:0;min-height:1.5em}
-.top{display:flex;justify-content:space-between;align-items:center}#full{font-size:14px;padding:0 14px;border-radius:12px;background:var(--red2)}
+.top{display:flex;justify-content:space-between;align-items:center}#player{position:relative;isolation:isolate;overflow:hidden}
+#lights{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}#lights[hidden]{display:none}
+#lights i{position:absolute;width:max(70vw,520px);aspect-ratio:1;left:var(--x);top:var(--y);margin:calc(max(70vw,520px)/-2) 0 0 calc(max(70vw,520px)/-2);background:radial-gradient(closest-side,var(--c),transparent);opacity:.12;will-change:transform,opacity}
+#lights i:nth-child(1){--x:8%;--y:12%;--c:#e0406a}#lights i:nth-child(2){--x:92%;--y:18%;--c:#4d8fd0}#lights i:nth-child(3){--x:50%;--y:42%;--c:#d0506a}#lights i:nth-child(4){--x:12%;--y:92%;--c:#c4485c}#lights i:nth-child(5){--x:90%;--y:88%;--c:#7a5ac8}
+body.neon #lights i:nth-child(1){--c:#ff3fa4}body.neon #lights i:nth-child(2){--c:#25c6ff}body.neon #lights i:nth-child(3){--c:#9a3dff}body.neon #lights i:nth-child(4){--c:#3f6bff}body.neon #lights i:nth-child(5){--c:#ff3fa4}
+.top{gap:8px}.top h1{margin-right:auto}#lit[aria-pressed=true]{color:var(--sky)}
+#play{position:relative}#play::before{content:"";position:absolute;inset:0;border-radius:50%;background:var(--sky);z-index:-1;opacity:calc(var(--b,0)*.55);transform:scale(calc(1 + var(--b,0)*.45))}
+#lit,#full{font-size:14px;padding:0 14px;border-radius:12px;background:var(--red2)}
 #curve{width:100%;height:clamp(220px,30vw,320px);display:block}
 .pick{display:flex;flex-wrap:wrap;gap:8px}.pick button{border-radius:12px;padding:0 14px;font-size:14px;background:var(--soft)}.pick [aria-pressed=true]{background:var(--act);color:var(--acti);font-weight:600}
 #player .pick{justify-content:center}#player .pick button{background:var(--red2)}#player .pick [aria-pressed=true]{background:var(--on);color:var(--red)}
@@ -88,7 +95,8 @@ body.drop #player{outline:6px dashed var(--sky);outline-offset:-10px}
 </style></head><body>
 <div id="inst" hidden><p><b>Cài vào iPhone:</b> trong Safari, bấm nút Chia sẻ, rồi chọn <b>Thêm vào MH chính</b>. Sau đó mở QF Music từ biểu tượng mới và thêm nhạc ở đó, vì nhạc thêm ở trang này không tự chuyển sang.</p></div>
 <header id="player" class="band"><div class="in">
-<div class="top"><h1>QF Music</h1><button id="full" aria-pressed="false">Phóng to hình</button></div>
+<div id="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+<div class="top"><h1>QF Music</h1><button id="lit" aria-pressed="true">Ánh sáng</button><button id="full" aria-pressed="false">Phóng to hình</button></div>
 <div id="ytbox" hidden><p id="ytm" role="status" hidden></p><div id="ytf"></div><div class="ytr"><a id="yto" class="sec" target="_blank" rel="noopener">Mở trên YouTube</a><button id="ytx" class="sec">Đóng video</button></div></div>
 <canvas id="curve" role="img" aria-label="Hình chuyển động theo nhạc"></canvas>
 <div class="pick" id="vis" role="group" aria-label="Kiểu hình"></div>
@@ -133,7 +141,7 @@ const FX={none:['Không','Giữ nguyên không gian của bài nhạc.'],edm:['�
 const VIS={edm:'Điện tử',cone:'Loa rung',wave:'Sóng',bars:'Cột nhạc'};
 const SL=[['amt','Mức chỉnh',0,100,100],['bass','Bass',-5,5,0],['voice','Giọng hát',-5,5,0],['clear','Độ trong',-5,5,0],['wide','Độ rộng',-5,5,0]];
 const defs=()=>Object.fromEntries(SL.map(s=>[s[0],s[4]]));
-let S={mode:matchMedia('(pointer:coarse)').matches?'phone':'small',on:true,vol:90,shuf:false,rep:0,even:true,auto:true,fx:'none',vis:matchMedia('(prefers-reduced-motion:reduce)').matches?'bars':'edm',adj:{},cur:'demo'};
+let ytNow=null;let S={lit:true,mode:matchMedia('(pointer:coarse)').matches?'phone':'small',on:true,vol:90,shuf:false,rep:0,even:true,auto:true,fx:'none',vis:matchMedia('(prefers-reduced-motion:reduce)').matches?'bars':'edm',adj:{},cur:'demo'};
 try{S={...S,...JSON.parse(localStorage.getItem('nghehay')||'{}')}}catch{}
 if(!MODES[S.mode])S.mode='phone';if(!FX[S.fx])S.fx='none';if(!VIS[S.vis])S.vis='bars';
 const save=()=>{try{localStorage.setItem('nghehay',JSON.stringify(S))}catch{}};
@@ -237,7 +245,7 @@ let glow=0,run=0,tp=0;const peaks=[];
 function edm(W,H){const t=performance.now(),dt=Math.min(60,t-tp||16);tp=t;const b=au.paused?0:avg(40,140);glow+=(b-glow)*.12;if(!au.paused)run+=dt*(.00025+glow*.0007);
  const y0=H*.68,C=['#ff3fa4','#b44dff','#3f8bff','#25e6ff'];
  g2.globalCompositeOperation='lighter';
- for(let i=0;i<6;i++){const x=W*(i+.5)/6,a=Math.sin(run*1.6+i*1.1)*.55,L=H*1.1,w=.035+glow*.03,g=g2.createLinearGradient(x,0,x+Math.sin(a)*L,Math.cos(a)*L);g.addColorStop(0,C[i%4]);g.addColorStop(.75,'transparent');g2.globalAlpha=.22+glow*.4;g2.fillStyle=g;g2.beginPath();g2.moveTo(x,-4);g2.lineTo(x+Math.sin(a-w)*L,Math.cos(a-w)*L);g2.lineTo(x+Math.sin(a+w)*L,Math.cos(a+w)*L);g2.fill()}
+ for(let i=0;i<6;i++){const lift=S.lit?beat*.35:0,x=W*(i+.5)/6,a=Math.sin(run*1.6+i*1.1)*.55,L=H*1.1,w=.035+glow*.03,g=g2.createLinearGradient(x,0,x+Math.sin(a)*L,Math.cos(a)*L);g.addColorStop(0,C[i%4]);g.addColorStop(.75,'transparent');g2.globalAlpha=Math.min(1,.22+glow*.4+lift);g2.fillStyle=g;g2.beginPath();g2.moveTo(x,-4);g2.lineTo(x+Math.sin(a-w)*L,Math.cos(a-w)*L);g2.lineTo(x+Math.sin(a+w)*L,Math.cos(a+w)*L);g2.fill()}
  g2.lineWidth=1.5;g2.strokeStyle='#b44dff';
  for(let i=0;i<9;i++){const z=((i+run*3)%9)/9,y=y0+(H-y0)*z**2.2;g2.globalAlpha=.15+z*.6;g2.beginPath();g2.moveTo(0,y);g2.lineTo(W,y);g2.stroke()}
  g2.globalAlpha=.45;for(let i=-12;i<=12;i++){g2.beginPath();g2.moveTo(W/2+i*W*.05,y0);g2.lineTo(W/2+i*W*.22,H);g2.stroke()}
@@ -251,7 +259,20 @@ function edm(W,H){const t=performance.now(),dt=Math.min(60,t-tp||16);tp=t;const 
 function wave(W,H){const n=14,v=bands(n),t=performance.now()/1000;[['#8a1a2d',1,.5],['#c4485c',.72,.8],['#9adcf5',.42,1.2]].forEach(([c,a,q],k)=>{const pt=i=>{const e=v[Math.min(n-1,Math.abs(i-n/2)*2|0)]||0;return H*.5+Math.sin(i*1.35+t*q*2+k*2)*(H*.03+e*H*.42*a)};
   g2.beginPath();g2.moveTo(0,pt(0));for(let i=0;i<n;i++){const w=W/n;g2.bezierCurveTo((i+.5)*w,pt(i),(i+.5)*w,pt(i+1),(i+1)*w,pt(i+1))}
   if(k<2){g2.lineTo(W,H);g2.lineTo(0,H);g2.fillStyle=c;g2.fill()}else{g2.strokeStyle=c;g2.lineWidth=5;g2.stroke()}})}
-const loop=()=>{draw();raf=au.paused||document.hidden?0:requestAnimationFrame(loop)};
+/* Ánh sáng theo nhịp: nhạc trong máy theo tiếng trống thật; YouTube không cho đọc âm thanh nên chỉ trôi nhẹ.
+   Mỗi lần sáng cách nhau ít nhất 0,36 giây và lên xuống mềm, tránh chớp nháy gây khó chịu. */
+const bt=ctx.createAnalyser();bt.fftSize=2048;bt.smoothingTimeConstant=.2;stereo.connect(bt);const bb=new Uint8Array(1024),LI=[...$('lights').children];
+let ytOn=false,base=0,hitT=0,goal=0,beat=0,mid=0,high=0,turn=0,lt=0;const calm=matchMedia('(prefers-reduced-motion:reduce)');
+function light(){const t=performance.now(),dt=Math.min(60,t-lt);lt=t;if(!S.lit)return;const on=ytNow?ytOn:!au.paused;
+ if(!on||calm.matches){beat=0;LI.forEach(e=>{e.style.opacity=.18;e.style.transform=''});$('play').style.setProperty('--b',0);return}
+ if(ytNow){beat=.35+.25*Math.sin(t*.0011);mid=.4+.25*Math.sin(t*.0008+2);high=.4+.25*Math.sin(t*.0006+4)}
+ else{bt.getByteFrequencyData(bb);const f=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=bb[i];return s/(b-a)/255},h=ctx.sampleRate/2048,b=f(Math.max(1,Math.round(40/h)),Math.round(150/h)+1);
+  if(b>base+.035&&b>.25&&t-hitT>360){hitT=t;goal=Math.min(1,.55+(b-base)*2.5)}base+=(b-base)*Math.min(1,dt/180);goal*=Math.exp(-dt/230);
+  beat+=(goal-beat)*Math.min(1,dt/(goal>beat?45:140));mid+=(f(Math.round(300/h),Math.round(2500/h))-mid)*Math.min(1,dt/160);high+=(f(Math.round(4000/h),Math.round(11000/h))-high)*Math.min(1,dt/160)}
+ turn+=dt*(ytNow?.00025:.0003+beat*.0006);
+ const v=[beat,high,beat,mid,beat*.6+mid*.4];LI.forEach((e,i)=>{const k=v[i];e.style.opacity=(.14+k*.5).toFixed(3);e.style.transform=`translate(${(Math.sin(turn+i*1.7)*9).toFixed(2)}%,${(Math.cos(turn*1.3+i*2.1)*9).toFixed(2)}%) scale(${(.8+k*.45).toFixed(3)})`});
+ $('play').style.setProperty('--b',ytNow?0:beat.toFixed(3))}
+const loop=()=>{if(!ytNow)draw();light();raf=(ytNow?!ytOn:au.paused)||document.hidden?0:requestAnimationFrame(loop)};
 const wake=()=>{if(!raf)loop()};document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
 const ro=new ResizeObserver(draw);ro.observe(cv);
 
@@ -296,7 +317,7 @@ function demo(){const R=32000,T=16,n=R*T,o=new Int16Array(n*2),L=new Float32Arra
 
 /* Phát nhạc */
 const find=id=>id==='demo'?DEMO:tracks.find(t=>t.id===id),playable=()=>tracks.filter(t=>t.kind==='file');
-const EMB=!!window.QF_YT;let url='',drag=false,ytNow=null;
+const EMB=!!window.QF_YT;let url='',drag=false;
 function load(t,go){now=t;S.cur=t.id;save();if(url)URL.revokeObjectURL(url);t.blob??=demo();url=URL.createObjectURL(t.blob);au.src=url;setTrk(t);fresh();tune();ui();
  $('title').textContent=t.name;$('seek').value=0;$('cur').textContent='0:00';render();
  try{navigator.mediaSession.metadata=new MediaMetadata({title:t.name,artist:'QF Music'})}catch{}if(go)play()}
@@ -320,7 +341,7 @@ for(const[a,f]of[['play',play],['pause',()=>au.pause()],['nexttrack',()=>step(1)
 addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|BUTTON|^A$/.test(e.target.tagName)){e.preventDefault();$('play').click()}});
 
 /* Giao diện */
-function ui(){document.body.classList.toggle('neon',S.vis==='edm');$('orig').setAttribute('aria-pressed',!S.on);$('tuned').setAttribute('aria-pressed',S.on);$('sub').textContent=ytNow?'YouTube, âm gốc. Phần chỉnh âm chỉ dùng cho nhạc trong máy':S.on?'Đang chỉnh cho '+MODES[S.mode].n.toLowerCase():'Đang nghe âm gốc';
+function ui(){$('lit').setAttribute('aria-pressed',S.lit);$('lights').hidden=!S.lit;if(!S.lit)$('play').style.setProperty('--b',0);document.body.classList.toggle('neon',S.vis==='edm');$('orig').setAttribute('aria-pressed',!S.on);$('tuned').setAttribute('aria-pressed',S.on);$('sub').textContent=ytNow?'YouTube, âm gốc. Phần chỉnh âm chỉ dùng cho nhạc trong máy':S.on?'Đang chỉnh cho '+MODES[S.mode].n.toLowerCase():'Đang nghe âm gốc';
  $('shuf').setAttribute('aria-pressed',S.shuf);$('rep').setAttribute('aria-pressed',!!S.rep);$('rep').textContent=['Không lặp','Lặp tất cả','Lặp một bài'][S.rep];$('vol').value=S.vol;$('even').checked=S.even;$('auto').checked=S.auto;$('autom').textContent=said();$('fxn').textContent=FX[S.fx][1];
  for(const k of['fx','vis'])for(const b of $(k).children)b.setAttribute('aria-pressed',b.dataset.k===S[k]);
  for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===S.mode);
@@ -329,7 +350,7 @@ for(const[k,o]of[['fx',FX],['vis',VIS]]){$(k).innerHTML=Object.entries(o).map(([
  $(k).onclick=e=>{const b=e.target.closest('button');if(!b)return;S[k]=b.dataset.k;if(k==='fx')S.on=true;apply()}}
 $('auto').onchange=e=>{S.auto=e.target.checked;if(S.auto)S.on=true;fresh();apply()};
 const big=v=>{document.body.classList.toggle('big',v);$('full').setAttribute('aria-pressed',v);$('full').textContent=v?'Thu nhỏ':'Phóng to hình';scrollTo(0,0)};
-$('full').onclick=()=>big(!document.body.classList.contains('big'));addEventListener('keydown',e=>{if(e.key==='Escape')big(false)});
+$('lit').onclick=()=>{S.lit=!S.lit;apply();wake()};$('full').onclick=()=>big(!document.body.classList.contains('big'));addEventListener('keydown',e=>{if(e.key==='Escape')big(false)});
 const apply=()=>{save();ui();tune()};
 $('modes').innerHTML=Object.entries(MODES).map(([k,m])=>`<button data-m="${k}"><b>${m.n}</b><span>${m.d}</span></button>`).join('');
 $('modes').onclick=e=>{const b=e.target.closest('button');if(b){S.mode=b.dataset.m;S.on=true;apply()}};
@@ -354,15 +375,15 @@ function render(){$('list').replaceChildren(...[...tracks,...(tracks.some(t=>t.k
 let api,pl=null,plReady=false;
 const ytApi=()=>api??=new Promise((ok,no)=>{if(window.YT?.Player)return ok();window.onYouTubeIframeAPIReady=ok;const e=document.createElement('script');e.src='https://www.youtube.com/iframe_api';e.onerror=()=>{api=null;e.remove();no()};document.head.append(e)});
 const ytSay=m=>{$('ytm').textContent=m;$('ytm').hidden=!m;$('ytf').hidden=!!m};
-function ytWipe(){try{pl?.destroy()}catch{}pl=null;plReady=false;$('ytf').replaceChildren()}
-function ytView(){const y=!!ytNow;document.body.classList.toggle('yt',y);$('ytbox').hidden=!y;$('title').textContent=(ytNow||now).name;icon(!y&&!au.paused);ui();render();if(!y)draw()}
+function ytWipe(){ytOn=false;try{pl?.destroy()}catch{}pl=null;plReady=false;$('ytf').replaceChildren()}
+function ytView(){const y=!!ytNow;document.body.classList.toggle('yt',y);$('ytbox').hidden=!y;$('title').textContent=(ytNow||now).name;icon(y?ytOn:!au.paused);ui();render();if(!y)draw();light()}
 function ytClose(){ytNow=null;ytWipe();ytView()}
 const ytFail=c=>{ytWipe();ytSay(c===100?'Video này đã bị xóa hoặc để riêng tư.':'Video này không cho phát trong app khác. Bấm nút dưới để mở trên YouTube.')};
 async function ytPlay(t){au.pause();ytNow=t;ytWipe();ytSay('');$('yto').href=t.url;big(false);ytView();
  try{if(!navigator.onLine)throw 0;await ytApi()}catch{if(ytNow===t)ytSay('Cần có mạng để phát YouTube.');return}
  if(ytNow!==t)return;ytWipe();const u=new URL(t.url),li=u.searchParams.get('list'),d=document.createElement('div');$('ytf').append(d);
  const me=pl=new YT.Player(d,{width:'100%',height:'100%',...(li?{}:{videoId:u.searchParams.get('v')}),playerVars:{playsinline:1,rel:0,hl:'vi',origin:location.origin,...(li?{listType:'playlist',list:li}:{})},
-  events:{onReady:()=>{if(pl===me){plReady=true;me.playVideo()}},onError:e=>{if(pl===me)ytFail(e.data)},onStateChange:e=>{if(pl!==me)return;icon(e.data===1||e.data===3);if(e.data===1)au.pause();if(e.data===0&&!li){if(S.rep===2){me.seekTo(0,true);me.playVideo()}else step(1,true)}}}})}
+  events:{onReady:()=>{if(pl===me){plReady=true;me.playVideo()}},onError:e=>{if(pl===me)ytFail(e.data)},onStateChange:e=>{if(pl!==me)return;icon(e.data===1||e.data===3);ytOn=e.data===1;wake();if(e.data===1)au.pause();if(e.data===0&&!li){if(S.rep===2){me.seekTo(0,true);me.playVideo()}else step(1,true)}}}})}
 au.addEventListener('play',()=>{if(plReady)pl.pauseVideo?.();if(ytNow)ytClose();else render()});au.addEventListener('pause',render);
 $('ytx').onclick=ytClose;
 async function ytNames(){if(!EMB||!navigator.onLine)return;for(const t of tracks.filter(t=>t.kind==='yt'&&/^(Video YouTube [\w-]{11}|Danh sách YouTube)$/.test(t.name)))try{const q=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(t.url));if(!q.ok)continue;const n=(await q.json()).title;if(typeof n==='string'&&n.trim()&&tracks.includes(t)){t.name=n.trim().slice(0,200);put(t);t===ytNow?ytView():render()}}catch{}}
