@@ -69,8 +69,11 @@ input[type=text]{height:48px;border:1.5px solid var(--mut);border-radius:12px;pa
 .note{font-size:14px;color:var(--mut);margin:6px 0}
 #list{list-style:none;margin:18px 0 0;padding:0}
 #list li{display:grid;grid-template-columns:1fr auto auto;align-items:center;border-top:1px solid var(--soft)}
-#list .go{display:grid;text-align:left;padding:10px 0;color:inherit;text-decoration:none}
+#list .go{display:grid;grid-template-columns:44px 1fr;column-gap:12px;align-items:center;text-align:left;padding:10px 0;color:inherit;text-decoration:none}
 #list .go b{font-weight:500;overflow-wrap:anywhere}#list .go span{font-size:14px;color:var(--mut)}
+#list .go i{grid-row:1/3;width:44px;height:44px;border-radius:50%;background:var(--act);color:var(--acti);display:grid;place-items:center}#list .go i svg{width:22px;height:22px;fill:currentColor}#list .go b{align-self:end}#list .go span{align-self:start}
+#ytbox{margin:18px 0 0}#ytbox[hidden]{display:none}#ytf{aspect-ratio:16/9;min-height:200px;width:100%;background:#000;border-radius:12px;overflow:hidden}#ytf iframe{width:100%;height:100%;border:0;display:block}#ytf[hidden]{display:none}#ytm{margin:0 0 10px}
+.ytr{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ytr a,.ytr button{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:inherit}
 #list .on{background:var(--soft)}#list .on .go{padding-left:12px}#list .on b{font-weight:700}
 #list button.x{width:44px;padding:0;font-size:14px;color:var(--mut)}#list button.x svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;vertical-align:middle}
 .sl{display:grid;grid-template-columns:1fr auto;margin-bottom:8px}.sl input{grid-column:1/-1}.sl output{font-variant-numeric:tabular-nums;color:var(--mut)}
@@ -105,8 +108,9 @@ body.drop #player{outline:6px dashed var(--sky);outline-offset:-10px}
 <button id="addf" class="pri">Thêm nhạc từ máy</button>
 <input id="files" type="file" multiple hidden accept="audio/*,video/mp4,video/quicktime,.mp4,.m4v,.mov,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus">
 <p class="note">Chọn được nhiều file MP3, MP4 cùng lúc, app tự phát lần lượt. File MP4 chỉ phát phần tiếng. Nhạc chỉ nằm trên máy của bạn, không gửi đi đâu.</p>
-<form id="yt"><label for="link">Dán link YouTube</label><input id="link" type="text" inputmode="url" autocomplete="off" placeholder="https://youtu.be/…"><button class="sec">Lưu link</button></form>
-<p class="note">Link mở trên YouTube với âm gốc. App chỉ chỉnh âm được cho nhạc trong máy.</p>
+<form id="yt"><label for="link">Dán link YouTube</label><input id="link" type="text" inputmode="url" autocomplete="off" placeholder="https://youtu.be/…"><button class="sec">Thêm link</button></form>
+<p class="note" id="ytn">Bấm vào link trong danh sách để mở trên YouTube với âm gốc. App chỉ chỉnh âm được cho nhạc trong máy.</p>
+<div id="ytbox" hidden><p id="ytm" role="status" hidden></p><div id="ytf"></div><div class="ytr"><a id="yto" class="sec" target="_blank" rel="noopener">Mở trên YouTube</a><button id="ytx" class="sec">Đóng video</button></div></div>
 <ul id="list"></ul></section>
 <section><h2>Chỉnh âm</h2><label class="chk"><input id="auto" type="checkbox" checked>Tự động chỉnh theo từng bài</label><p class="note" id="autom" aria-live="polite"></p><div id="sliders"></div>
 <label class="chk"><input id="even" type="checkbox" checked>Các bài to đều nhau</label>
@@ -114,6 +118,7 @@ body.drop #player{outline:6px dashed var(--sky);outline-offset:-10px}
 <p class="note">Âm gốc và âm đã chỉnh được giữ to gần bằng nhau, để bạn so chất âm chứ không phải so độ to.</p></section>
 </div></main>
 <div id="toast" role="status" hidden><span id="tmsg"></span><button id="undo">Hoàn tác</button></div>
+<script>window.QF_YT=true</script>
 <audio id="au" playsinline preload="metadata"></audio>
 <script>
 {
@@ -290,7 +295,7 @@ function demo(){const R=32000,T=16,n=R*T,o=new Int16Array(n*2),L=new Float32Arra
 
 /* Phát nhạc */
 const find=id=>id==='demo'?DEMO:tracks.find(t=>t.id===id),playable=()=>tracks.filter(t=>t.kind==='file');
-let url='',drag=false;
+const EMB=!!window.QF_YT;let url='',drag=false,ytNow=null;
 function load(t,go){now=t;S.cur=t.id;save();if(url)URL.revokeObjectURL(url);t.blob??=demo();url=URL.createObjectURL(t.blob);au.src=url;setTrk(t);fresh();tune();ui();
  $('title').textContent=t.name;$('seek').value=0;$('cur').textContent='0:00';render();
  try{navigator.mediaSession.metadata=new MediaMetadata({title:t.name,artist:'QF Music'})}catch{}if(go)play()}
@@ -335,13 +340,30 @@ $('even').onchange=e=>{S.even=e.target.checked;save();setTrk(now)};
 let tt,undo;function toast(m,u){clearTimeout(tt);$('tmsg').textContent=m;undo=u;$('undo').hidden=!u;$('toast').hidden=false;tt=setTimeout(()=>$('toast').hidden=true,6000)}
 $('undo').onclick=()=>{undo?.();$('toast').hidden=true};
 const UP='<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',X='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-function render(){$('list').replaceChildren(...[...tracks,...(tracks.some(t=>t.kind==='file')?[]:[DEMO])].map(t=>{const li=document.createElement('li'),yt=t.kind==='yt',go=document.createElement(yt?'a':'button'),b=document.createElement('b'),s=document.createElement('span');
- go.className='go';b.textContent=t.name;s.textContent=yt?'YouTube, mở với âm gốc':t===DEMO?'Có sẵn để nghe thử':'Nhạc trong máy, chỉnh âm được';go.append(b,s);
- if(yt){go.href=t.url;go.target='_blank';go.rel='noopener';go.onclick=()=>au.pause()}else go.onclick=()=>t.id===S.cur&&!au.paused?au.pause():t.id===S.cur?play():load(t,true);
- li.append(go);if(t.id===S.cur)li.className='on';
+const ICO=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`,PLAY=ICO('M8 5v14l11-7z'),PAUSE=ICO('M6 4h4v16H6zM14 4h4v16h-4z');
+function render(){$('list').replaceChildren(...[...tracks,...(tracks.some(t=>t.kind==='file')?[]:[DEMO])].map(t=>{const li=document.createElement('li'),yt=t.kind==='yt',go=document.createElement(yt&&!EMB?'a':'button'),i=document.createElement('i'),b=document.createElement('b'),s=document.createElement('span'),on=yt?t===ytNow:!ytNow&&t.id===S.cur;
+ go.className='go';i.innerHTML=on&&!yt&&!au.paused?PAUSE:PLAY;b.textContent=t.name;s.textContent=yt?(EMB?'YouTube, bấm để phát ở đây':'YouTube, bấm để mở'):t===DEMO?'Có sẵn để nghe thử':'Nhạc trong máy, chỉnh âm được';go.append(i,b,s);
+ if(yt&&EMB)go.onclick=()=>ytPlay(t);else if(yt){go.href=t.url;go.target='_blank';go.rel='noopener';go.onclick=()=>au.pause()}else go.onclick=()=>t.id===S.cur&&!au.paused?au.pause():t.id===S.cur?play():load(t,true);
+ li.append(go);if(on)li.className='on';
  if(t!==DEMO){const i=tracks.indexOf(t);for(const[l,ic,f,off]of[['Đưa lên trên',UP,()=>{const o=tracks[i-1];[t.pos,o.pos]=[o.pos,t.pos];tracks.sort((a,b)=>a.pos-b.pos);put(t);put(o);render()},i===0],['Xóa khỏi danh sách',X,()=>del(t)]]){const x=document.createElement('button');x.className='x';x.innerHTML=ic;x.setAttribute('aria-label',l+': '+t.name);x.disabled=!!off;x.onclick=f;li.append(x)}}
  return li}))}
-function del(t){const was=t===now;tracks=tracks.filter(x=>x!==t);tx('readwrite',s=>s.delete(t.id)).catch(()=>{});if(was){au.pause();load(playable()[0]||DEMO)}else render();
+/* YouTube: khung phát chính thức, âm gốc. Chỉ dùng ở bản web riêng, nơi cho phép nhúng */
+let api,pl=null,plReady=false;
+const ytApi=()=>api??=new Promise((ok,no)=>{if(window.YT?.Player)return ok();window.onYouTubeIframeAPIReady=ok;const e=document.createElement('script');e.src='https://www.youtube.com/iframe_api';e.onerror=()=>{api=null;e.remove();no()};document.head.append(e)});
+const ytSay=m=>{$('ytm').textContent=m;$('ytm').hidden=!m;$('ytf').hidden=!!m};
+function ytWipe(){try{pl?.destroy()}catch{}pl=null;plReady=false;$('ytf').replaceChildren()}
+function ytClose(){ytNow=null;ytWipe();$('ytbox').hidden=true;render()}
+const ytFail=c=>{ytWipe();ytSay(c===100?'Video này đã bị xóa hoặc để riêng tư.':'Video này không cho phát trong app khác. Bấm nút dưới để mở trên YouTube.')};
+async function ytPlay(t){au.pause();ytNow=t;ytWipe();ytSay('');$('yto').href=t.url;$('ytbox').hidden=false;render();$('ytbox').scrollIntoView({block:'center'});
+ try{if(!navigator.onLine)throw 0;await ytApi()}catch{if(ytNow===t)ytSay('Cần có mạng để phát YouTube.');return}
+ if(ytNow!==t)return;ytWipe();const u=new URL(t.url),li=u.searchParams.get('list'),d=document.createElement('div');$('ytf').append(d);
+ const me=pl=new YT.Player(d,{width:'100%',height:'100%',...(li?{}:{videoId:u.searchParams.get('v')}),playerVars:{playsinline:1,rel:0,hl:'vi',origin:location.origin,...(li?{listType:'playlist',list:li}:{})},
+  events:{onReady:()=>{if(pl===me){plReady=true;me.playVideo()}},onError:e=>{if(pl===me)ytFail(e.data)},onStateChange:e=>{if(e.data===1&&pl===me)au.pause()}}})}
+au.addEventListener('play',()=>{if(plReady)pl.pauseVideo?.();if(ytNow){ytNow=null;ytWipe();$('ytbox').hidden=true}render()});au.addEventListener('pause',render);
+$('ytx').onclick=ytClose;
+async function ytNames(){if(!EMB||!navigator.onLine)return;for(const t of tracks.filter(t=>t.kind==='yt'&&/^(Video YouTube [\w-]{11}|Danh sách YouTube)$/.test(t.name)))try{const q=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(t.url));if(!q.ok)continue;const n=(await q.json()).title;if(typeof n==='string'&&n.trim()&&tracks.includes(t)){t.name=n.trim().slice(0,200);put(t);render()}}catch{}}
+if(EMB)$('ytn').textContent='Video phát ngay trong app với âm gốc và cần có mạng. App chỉ chỉnh âm được cho nhạc trong máy.';
+function del(t){if(t===ytNow)ytClose();const was=t===now;tracks=tracks.filter(x=>x!==t);tx('readwrite',s=>s.delete(t.id)).catch(()=>{});if(was){au.pause();load(playable()[0]||DEMO)}else render();
  toast('Đã xóa khỏi danh sách',()=>{tracks.push(t);tracks.sort((a,b)=>a.pos-b.pos);put(t);render()})}
 $('addf').onclick=()=>$('files').click();$('files').onchange=e=>{const f=[...e.target.files];e.target.value='';addFiles(f)};
 function parse(s){const u=s.match(/(?:https?:\/\/)?(?:[\w-]+\.)*(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\/[^\s]*/i);if(!u)return null;let p;try{p=new URL(/^http/i.test(u[0])?u[0]:'https://'+u[0])}catch{return null}
@@ -352,13 +374,13 @@ function parse(s){const u=s.match(/(?:https?:\/\/)?(?:[\w-]+\.)*(?:youtube\.com|
 $('link').value=(()=>{try{return localStorage.getItem('nghehay-link')||''}catch{return''}})();
 $('link').oninput=e=>{try{localStorage.setItem('nghehay-link',e.target.value)}catch{}};
 $('yt').onsubmit=async e=>{e.preventDefault();const v=$('link').value.trim(),p=parse(v);if(!p)return toast(v?'Link này không phải link YouTube':'Dán link YouTube vào ô trước nhé');
- if(tracks.some(t=>t.url===p.url))return toast('Link này đã có trong danh sách');
+ const had=tracks.find(t=>t.url===p.url);if(had){if(EMB){$('link').value='';$('link').oninput({target:$('link')});return ytPlay(had)}return toast('Link này đã có trong danh sách')}
  const own=v.replace(/https?:\/\/\S+/g,'').trim(),t={id:uid(),kind:'yt',...p,pos:nextPos()};if(own)t.name=own.slice(0,120);
- tracks.push(t);$('link').value='';$('link').oninput({target:$('link')});render();toast(await put(t)?'Đã lưu link':'Đã thêm link, nhưng máy không cho lưu lâu dài')};
+ tracks.push(t);$('link').value='';$('link').oninput({target:$('link')});render();if(EMB)ytPlay(t);const ok=await put(t);if(!ok)toast('Đã thêm link, nhưng máy không cho lưu lâu dài');else if(!EMB)toast('Đã thêm link. Bấm vào link trong danh sách để mở');ytNames()};
 addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drop')});addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
 addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drop');if(e.dataTransfer.files.length)addFiles([...e.dataTransfer.files])});
 apply();render();
-(async()=>{db=await open();try{const a=await tx('readonly',s=>s.getAll());tracks=[...a,...tracks].sort((a,b)=>a.pos-b.pos)}catch{}load(find(S.cur)||playable()[0]||DEMO);measure()})();
+(async()=>{db=await open();try{const a=await tx('readonly',s=>s.getAll());tracks=[...a,...tracks].sort((a,b)=>a.pos-b.pos)}catch{}load(find(S.cur)||playable()[0]||DEMO);measure();ytNames()})();
 }
 </script><script>
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
